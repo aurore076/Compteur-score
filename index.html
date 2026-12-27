@@ -99,10 +99,11 @@ function board(g){
   const keys=g=='scopa'?['A','B']:st.pl;
   const label=k=>g=='scopa'?teamNames(st,k).map(esc).join(' + '):esc(k);
   const vals=keys.map(k=>t[k]||0),best=lowWins(g,st)?Math.min(...vals):Math.max(...vals);
+  const ranked=[...keys].sort((a,b)=>(lowWins(g,st)?1:-1)*((t[a]||0)-(t[b]||0)));
   const style=k=>{if(g!='scopa')return`background:${col(k)[0]};color:${col(k)[1]}`;const m=teamNames(st,k),a=col(m[0]||'')[0],b=col(m[1]||m[0]||'')[0];return`background:linear-gradient(90deg,${a} 50%,${b} 50%);color:#fff;text-shadow:0 0 4px #000,0 0 2px #000`};
   const sub=over?'Partie terminée':g=='rois'?`Manche ${n}/11 · joker ${[3,4,5,6,7,8,9,10,'valet','dame','roi'][played]}`:g=='barbu'?`Tour ${n}/6`:g=='scopa'?`Manche ${n} · en 21`:'Manche '+n;
   let h=`<div class="top"><div class="head">${btn('←','home',undefined,'Retour à l’accueil')}<div style="flex:1"><b>${title}</b><div style="font-size:14px">${sub}</div></div><span style="font-size:28px;padding-right:8px" aria-hidden="true">${icon}</span></div>
-  <div class="scores" style="--cols:${g=='scopa'?2:Math.min(keys.length,keys.length==4?4:3)}">${keys.map(k=>`<div class="sc" style="${style(k)}"><div>${played&&(t[k]||0)==best?'<span role="img" aria-label="En tête">👑</span> ':''}${label(k)}</div><b>${t[k]||0}</b></div>`).join('')}</div></div>`;
+  <div class="scores" style="--cols:${g=='scopa'?2:Math.min(keys.length,keys.length==4?4:3)}">${ranked.map((k,i)=>`<div class="sc" style="${style(k)}"><div>${played&&(t[k]||0)==best?'<span role="img" aria-label="En tête">👑</span> ':''}${played?(n=>n==1?'1er':n+'e')(ranked.findIndex(q=>(t[q]||0)==(t[k]||0))+1):'–'}</div><div>${label(k)}</div><b>${t[k]||0}</b></div>`).join('')}</div></div>`;
   if(over)h+=`<div class="win">🏆 Victoire : ${keys.filter(k=>(t[k]||0)==best).map(label).join(' et ')}</div>`;
   else{
     h+='<div class="card">';
@@ -125,9 +126,8 @@ function board(g){
       if(g=='skyjo')h+=`<div class="s" style="margin-top:0">Qui a terminé la manche ?</div><div class="r">${st.pl.map((p,i)=>btn(esc(p),'fin|'+i,f.fin==p)).join('')}</div>`;
       h+=`<div class="s">Touchez le nombre pour le taper directement.</div>`;
       st.pl.forEach((p,i)=>{
-        if(g!='rois')h+=stepper(st,'p:'+p,nm(p),1,esc(p),btn('0','zero|'+i,undefined,'Mettre 0 à '+esc(p)));
-        else if(f.fin==p)h+=`<div class="pl"><div class="r">${nm(p)}</div><button type="button" class="zero" data-a="fin|${i}" aria-pressed="true">✓ A terminé : 0 point (toucher pour annuler)</button></div>`;
-        else h+=stepper(st,'p:'+p,nm(p),1,esc(p),btn('A terminé = 0','fin|'+i,false));
+        if(f.done&&f.done.includes(p))h+=`<div class="pl"><div class="r">${nm(p)}</div><button type="button" class="zero" data-a="zero|${i}" aria-pressed="true">✓ Validé : 0 point (toucher pour modifier)</button></div>`;
+        else h+=stepper(st,'p:'+p,nm(p),1,esc(p),btn(g=='rois'?'A terminé = 0':'0','zero|'+i,undefined,'Valider 0 point pour '+esc(p)));
       });
     }
     h+=`</div><button type="button" class="main" data-a="ok">✓ Valider la manche</button>`;
@@ -165,7 +165,6 @@ function validate(g){
     }
   }else{
     st.pl.forEach(p=>r[p]=f['p:'+p]||0);
-    if(g=='rois'&&f.fin)r[f.fin]=0;
     if(g=='skyjo'){
       if(!f.fin)return'Indiquez qui a terminé la manche.';
       if(r[f.fin]>0&&st.pl.some(p=>p!=f.fin&&r[p]<=r[f.fin]))r[f.fin]*=2;
@@ -210,8 +209,8 @@ app.addEventListener('click',e=>{
   if(a=='set')st.f[x]=y;
   if(a=='man')st.man=x=='1';
   if(a=='low')st.low=x=='1';
-  if(a=='fin'){const p=st.pl[x];st.f.fin=st.f.fin==p?null:p;if(g=='rois'&&st.f.fin)st.f['p:'+p]=0}
-  if(a=='zero')st.f['p:'+st.pl[x]]=0;
+  if(a=='fin'){const p=st.pl[x];st.f.fin=st.f.fin==p?null:p}
+  if(a=='zero'){const p=st.pl[x],d=st.f.done||[];st.f.done=d.includes(p)?d.filter(q=>q!=p):[...d,p];st.f['p:'+p]=0}
   if(a=='inc'){let v=(st.f[x]||0)+Number(y);if(g!='skyjo'&&g!='autre')v=Math.max(0,v);st.f[x]=v}
   if(a=='pick'){st.pl.forEach(p=>st.f[x+':'+p]=0);st.f[x+':'+st.pl[y]]=1}
   if(a=='ok')m=validate(g);
