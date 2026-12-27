@@ -1,0 +1,16 @@
+{
+  "name": "Marque-points",
+  "short_name": "Marque-points",
+  "lang": "fr",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#f4f2ee",
+  "theme_color": "#4a3f9f",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
