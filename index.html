@@ -40,7 +40,11 @@ button[aria-pressed=true]{background:var(--g);color:#fff;border-color:var(--g)}
 .head button{background:#fff;color:#1c1b1a;border:0}
 .scores{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:6px;margin-top:6px}
 .sc{border-radius:14px;padding:6px 8px;text-align:center}
-.sc div{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc{border:0;min-width:0}.sc>span{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card button.who{background:none;border:0;padding:0;text-align:left}u{text-underline-offset:3px}
+.hist{margin:6px 0 0;max-height:45vh;overflow:auto}
+.hist table{width:100%;border-collapse:collapse;text-align:right}.hist td,.hist th{padding:4px 0;border-top:1px solid var(--bd)}
+.hist td:first-child,.hist th:first-child{text-align:left}
 .sc b{font-size:26px;line-height:1.2}
 .win{background:#fac775;color:#412402;border-radius:18px;padding:16px;text-align:center;font-weight:700;margin-top:8px}
 .main{width:100%;min-height:52px;background:var(--g);color:#fff;border-color:var(--g);font-weight:700}
@@ -61,13 +65,13 @@ const CT={plis:'1 · Plis',coeurs:'2 · Cœurs',dames:'3 · Dames',roi:'4 · Bar
 const SC=[['cartes','♣ Cartes'],['sept','7 · Sept'],['sette','♦ Sept de carreau'],['carreau','♦ Carreau']];
 let D={P:[...BASE],on:[...BASE],S:{},game:null};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.P&&s.S)D=s}catch(e){}
-let confirmNew=false,message='',timer;
+let hist=null,confirmNew=false,message='',timer;
 const app=document.getElementById('app');
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const col=p=>FIXED[p]||EXTRA[Math.max(0,D.P.filter(x=>!FIXED[x]).indexOf(p))%EXTRA.length];
 const av=p=>`<span class="av" aria-hidden="true" style="background:${col(p)[0]};color:${col(p)[1]};border:2px solid #fff">${esc(p[0].toUpperCase())}</span>`;
-const nm=p=>`<span class="n">${av(p)}${esc(p)}</span>`;
+const nm=p=>`<button type="button" class="n who" data-a="hist|${esc(p)}" aria-label="Voir les scores de ${esc(p)}">${av(p)}<u>${esc(p)}</u></button>`;
 const btn=(t,a,p,l)=>`<button type="button" data-a="${a}"${p===undefined?'':` aria-pressed="${!!p}"`}${l?` aria-label="${l}"`:''}>${t}</button>`;
 const who=()=>D.P.filter(p=>D.on.includes(p));
 const newGame=()=>{const w=who();return{pl:w,rounds:[],f:{},team:Object.fromEntries(w.map((p,i)=>[p,i<2?'A':i<4?'B':'-']))}};
@@ -86,6 +90,12 @@ function isOver(g,st){
 function stepper(st,k,label,step,who,extra=''){
   return `<div class="pl"><div class="r">${label}${extra}</div><div class="ctl">${btn('−',`inc|${k}|${-step}`,undefined,`Retirer ${step} ${who}`)}<input type="number" inputmode="numeric" data-k="${esc(k)}" value="${st.f[k]||0}" aria-label="Valeur ${who}">${btn('+',`inc|${k}|${step}`,undefined,`Ajouter ${step} ${who}`)}</div></div>`;
 }
+function history(st,k,keys,label){
+  if(!keys.includes(k))return'';
+  let total=0;
+  const rows=st.rounds.map((r,i)=>{const v=r[k]||0;total+=v;return`<tr><td>Manche ${i+1}</td><td>${v>0?'+':''}${v}</td><td><b>${total}</b></td></tr>`}).join('');
+  return `<div class="card hist"><div class="r" style="margin-top:0"><span class="n">${label(k)}</span>${btn('Fermer','hist|'+esc(k))}</div>${rows?`<table><tr><th>Manche</th><th>Points</th><th>Total</th></tr>${rows}</table>`:'<div class="s">Aucune manche validée pour l’instant.</div>'}</div>`;
+}
 function home(){
   const extra=D.P.filter(p=>!BASE.includes(p));
   return `<div style="text-align:center;font-size:28px;letter-spacing:10px" aria-hidden="true">♠<span style="color:#e24b4a">♥</span>♣<span style="color:#e24b4a">♦</span></div>
@@ -103,7 +113,7 @@ function board(g){
   const style=k=>{if(g!='scopa')return`background:${col(k)[0]};color:${col(k)[1]}`;const m=teamNames(st,k),a=col(m[0]||'')[0],b=col(m[1]||m[0]||'')[0];return`background:linear-gradient(90deg,${a} 50%,${b} 50%);color:#fff;text-shadow:0 0 4px #000,0 0 2px #000`};
   const sub=over?'Partie terminée':g=='rois'?`Manche ${n}/11 · joker ${[3,4,5,6,7,8,9,10,'valet','dame','roi'][played]}`:g=='barbu'?`Tour ${n}/6`:g=='scopa'?`Manche ${n} · en 21`:'Manche '+n;
   let h=`<div class="top"><div class="head">${btn('←','home',undefined,'Retour à l’accueil')}<div style="flex:1"><b>${title}</b><div style="font-size:14px">${sub}</div></div><span style="font-size:28px;padding-right:8px" aria-hidden="true">${icon}</span></div>
-  <div class="scores" style="--cols:${g=='scopa'?2:Math.min(keys.length,keys.length==4?4:3)}">${ranked.map((k,i)=>`<div class="sc" style="${style(k)}"><div>${played&&(t[k]||0)==best?'<span role="img" aria-label="En tête">👑</span> ':''}${played?(n=>n==1?'1er':n+'e')(ranked.findIndex(q=>(t[q]||0)==(t[k]||0))+1):'–'}</div><div>${label(k)}</div><b>${t[k]||0}</b></div>`).join('')}</div></div>`;
+  <div class="scores" style="--cols:${g=='scopa'?2:Math.min(keys.length,keys.length==4?4:3)}">${ranked.map(k=>`<button type="button" class="sc" data-a="hist|${esc(k)}" aria-expanded="${hist==k}" style="${style(k)}"><span>${played?(n=>n==1?'👑 1er':n+'e')(ranked.findIndex(q=>(t[q]||0)==(t[k]||0))+1):'–'}</span><span>${label(k)}</span><b>${t[k]||0}</b></button>`).join('')}</div>${history(st,hist,keys,label)}</div>`;
   if(over)h+=`<div class="win">🏆 Victoire : ${keys.filter(k=>(t[k]||0)==best).map(label).join(' et ')}</div>`;
   else{
     h+='<div class="card">';
@@ -191,6 +201,8 @@ app.addEventListener('click',e=>{
   const[a,x,y]=b.dataset.a.split('|'),g=D.game,st=g&&D.S[g];
   let m='';
   if(a!='new')confirmNew=false;
+  if(a=='hist')hist=hist==x?null:x;
+  if(a=='home'||a=='go'||a=='new')hist=null;
   if(a=='who'){const p=D.P[x];D.on=D.on.includes(p)?D.on.filter(q=>q!=p):[...D.on,p]}
   if(a=='del'){const p=D.P[x];D.P.splice(x,1);D.on=D.on.filter(q=>q!=p)}
   if(a=='go'){
