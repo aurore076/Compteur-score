@@ -30,7 +30,12 @@ button[aria-pressed=true]{background:var(--g);color:#fff;border-color:var(--g)}
 .pl{border-top:1px solid var(--bd);padding:4px 0 10px}
 .ctl{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px}
 .ctl button{min-height:54px;font-size:30px;line-height:1}
-.ctl input{width:100%;min-width:0;min-height:54px;padding:0 4px;text-align:center;font-size:28px;font-weight:700}
+.ctl .val{font-size:28px;font-weight:700}
+#veil{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
+.pad{background:var(--card);border-radius:22px 22px 0 0;padding:14px;width:100%;max-width:520px;max-height:100%;overflow:auto}
+.pad output{display:block;text-align:center;font-size:44px;font-weight:700;margin:4px 0 10px}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.keys button{min-height:56px;font-size:26px;background:var(--bg)}
 .zero{width:100%;min-height:54px;font-weight:700}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .tile{border:0;border-radius:18px;padding:14px;min-height:108px;text-align:left;color:#fff!important;display:flex;flex-direction:column;justify-content:space-between;font-weight:700}
@@ -65,7 +70,7 @@ const CT={plis:'1 · Plis',coeurs:'2 · Cœurs',dames:'3 · Dames',roi:'4 · Bar
 const SC=[['cartes','♣ Cartes'],['sept','7 · Sept'],['sette','♦ Sept de carreau'],['carreau','♦ Carreau']];
 let D={P:[...BASE],on:[...BASE],S:{},game:null};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.P&&s.S)D=s}catch(e){}
-let hist=null,confirmNew=false,message='',timer;
+let pad=null,hist=null,confirmNew=false,message='',timer;
 const app=document.getElementById('app');
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -88,13 +93,25 @@ function isOver(g,st){
   return g=='skyjo'&&Math.max(...v)>=100;
 }
 function stepper(st,k,label,step,who,extra=''){
-  return `<div class="pl"><div class="r">${label}${extra}</div><div class="ctl">${btn('−',`inc|${k}|${-step}`,undefined,`Retirer ${step} ${who}`)}<input type="number" inputmode="numeric" data-k="${esc(k)}" value="${st.f[k]||0}" aria-label="Valeur ${who}">${btn('+',`inc|${k}|${step}`,undefined,`Ajouter ${step} ${who}`)}</div></div>`;
+  return `<div class="pl"><div class="r">${label}${extra}</div><div class="ctl">${btn('−',`inc|${k}|${-step}`,undefined,`Retirer ${step} ${who}`)}<button type="button" class="val" data-a="pad|${k}" aria-label="Saisir la valeur ${who}, actuellement ${st.f[k]||0}">${st.f[k]||0}</button>${btn('+',`inc|${k}|${step}`,undefined,`Ajouter ${step} ${who}`)}</div></div>`;
 }
 function history(st,k,keys,label){
   if(!keys.includes(k))return'';
   let total=0;
   const rows=st.rounds.map((r,i)=>{const v=r[k]||0;total+=v;return`<tr><td>Manche ${i+1}</td><td>${v>0?'+':''}${v}</td><td><b>${total}</b></td></tr>`}).join('');
   return `<div class="card hist"><div class="r" style="margin-top:0"><span class="n">${label(k)}</span>${btn('Fermer','hist|'+esc(k))}</div>${rows?`<table><tr><th>Manche</th><th>Points</th><th>Total</th></tr>${rows}</table>`:'<div class="s">Aucune manche validée pour l’instant.</div>'}</div>`;
+}
+function keypad(){
+  const key=(t,v,l)=>btn(t,'key|'+v,undefined,l);
+  return `<div id="veil"><div class="pad" role="dialog" aria-modal="true" aria-label="Score ${esc(pad.who)}"><div class="r" style="margin-top:0"><span class="n">${esc(pad.who)}</span>${key('Annuler','cancel')}</div><output aria-live="polite">${pad.neg?'−':''}${pad.txt||0}</output><div class="keys">${[1,2,3,4,5,6,7,8,9].map(d=>key(d,d)).join('')}${pad.sign?key('+/−','sign','Changer le signe'):'<span></span>'}${key(0,0)}${key('⌫','del','Effacer')}</div><div class="r" style="margin-bottom:0"><button type="button" class="main" data-a="key|ok">OK</button></div></div></div>`;
+}
+function press(v){
+  if(!pad)return;
+  if(v=='ok'){D.S[D.game].f[pad.k]=(pad.neg?-1:1)*(Number(pad.txt)||0);pad=null}
+  else if(v=='cancel')pad=null;
+  else if(v=='sign'){if(pad.sign)pad.neg=!pad.neg}
+  else if(v=='del')pad.txt=pad.txt.slice(0,-1);
+  else if(pad.txt.length<4)pad.txt=String(Number(pad.txt+v));
 }
 function home(){
   const extra=D.P.filter(p=>!BASE.includes(p));
@@ -134,7 +151,7 @@ function board(g){
     }else{
       if(g=='autre')h+=`<div class="r one">${btn('Plus haut gagne','low|0',!st.low)}${btn('Plus bas gagne','low|1',st.low)}</div>`;
       if(g=='skyjo')h+=`<div class="s" style="margin-top:0">Qui a terminé la manche ?</div><div class="r">${st.pl.map((p,i)=>btn(esc(p),'fin|'+i,f.fin==p)).join('')}</div>`;
-      h+=`<div class="s">Touchez le nombre pour le taper directement.</div>`;
+      h+=`<div class="s">Touchez le nombre pour ouvrir le clavier.</div>`;
       st.pl.forEach((p,i)=>{
         if(f.done&&f.done.includes(p))h+=`<div class="pl"><div class="r">${nm(p)}</div><button type="button" class="zero" data-a="zero|${i}" aria-pressed="true">✓ Validé : 0 point (toucher pour modifier)</button></div>`;
         else h+=stepper(st,'p:'+p,nm(p),1,esc(p),btn(g=='rois'?'A terminé = 0':'0','zero|'+i,undefined,'Valider 0 point pour '+esc(p)));
@@ -148,7 +165,7 @@ function board(g){
 function render(){
   if(D.game&&!D.S[D.game])D.game=null;
   document.documentElement.style.setProperty('--g',D.game?G[D.game][1]:'#4a3f9f');
-  app.innerHTML=D.game?board(D.game):home();
+  app.innerHTML=(D.game?board(D.game):home())+(pad&&D.game?keypad():'');
   save();
 }
 function say(m){
@@ -191,17 +208,23 @@ app.addEventListener('submit',e=>{
   if(D.P.some(p=>p.toLowerCase()==v.toLowerCase()))return say('Ce joueur existe déjà.');
   D.P.push(v);D.on.push(v);say('');render();
 });
-app.addEventListener('input',e=>{
-  const k=e.target.dataset.k;
-  if(k&&D.game){D.S[D.game].f[k]=parseInt(e.target.value,10)||0;save()}
+document.addEventListener('keydown',e=>{
+  if(!pad)return;
+  const v=/^[0-9]$/.test(e.key)?e.key:{Enter:'ok',Escape:'cancel',Backspace:'del','-':'sign'}[e.key];
+  if(v!==undefined){e.preventDefault();press(v);render()}
 });
-app.addEventListener('focusin',e=>{if(e.target.dataset.k)e.target.select()});
 app.addEventListener('click',e=>{
+  if(e.target.id=='veil'){pad=null;render();return}
   const b=e.target.closest('button[data-a]');if(!b)return;
   const[a,x,y]=b.dataset.a.split('|'),g=D.game,st=g&&D.S[g];
   let m='';
   if(a!='new')confirmNew=false;
   if(a=='hist')hist=hist==x?null:x;
+  if(a=='pad'){
+    const k=b.dataset.a.slice(4),who=k.startsWith('sc')?'Scopas équipe '+k.slice(2):k.slice(k.indexOf(':')+1);
+    pad={k,who,txt:'',neg:false,sign:g=='skyjo'||g=='autre'};
+  }
+  if(a=='key')press(x);
   if(a=='home'||a=='go'||a=='new')hist=null;
   if(a=='who'){const p=D.P[x];D.on=D.on.includes(p)?D.on.filter(q=>q!=p):[...D.on,p]}
   if(a=='del'){const p=D.P[x];D.P.splice(x,1);D.on=D.on.filter(q=>q!=p)}
