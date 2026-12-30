@@ -79,10 +79,11 @@ function orderBlock(st){
   if(!editOrder)return `<div class="card"><div class="s" style="margin-top:0">Ordre autour de la table</div><div class="r">${st.pl.map(esc).join(' → ')}</div>${btn('⇅ Changer l’ordre','order')}</div>`;
   return `<div class="card"><div class="s" style="margin-top:0">Ordre autour de la table (sens du jeu)</div>${st.pl.map((p,i)=>`<div class="r one"><b>${i+1}</b><span class="n">${av(p)}${esc(p)}</span>${btn('↑',`move|${i}|-1`,undefined,'Monter '+esc(p)).replace('<button','<button style="flex:none"')}${btn('↓',`move|${i}|1`,undefined,'Descendre '+esc(p)).replace('<button','<button style="flex:none"')}</div>`).join('')}<div class="r">${btn('✓ Terminé','order')}</div></div>`;
 }
+const flag=()=>D.game=='rois'?'▶':'🏴‍☠️';
 function starterBlock(st){
   const p=starter(st);
-  if(p&&st.rounds.length&&!st.editFirst)return `<div style="background:${col(p)[0]};color:${col(p)[1]};border-radius:14px;padding:8px 12px;display:flex;align-items:center;gap:8px;margin-bottom:10px"><b style="flex:1">🏴‍☠️ ${esc(p)} commence</b>${btn('Modifier','editfirst')}</div>`;
-  return `<div class="s" style="margin-top:0">${st.rounds.length?'Qui commence cette manche ?':'Qui commence la partie ?'}</div><div class="r">${st.pl.map((q,i)=>btn(esc(q),'first|'+i,q==p)).join('')}</div>${p?`<div class="r" style="margin-bottom:12px"><b>🏴‍☠️ ${esc(p)} commence</b></div>`:''}`;
+  if(p&&st.rounds.length&&!st.editFirst)return `<div style="background:${col(p)[0]};color:${col(p)[1]};border-radius:14px;padding:8px 12px;display:flex;align-items:center;gap:8px;margin-bottom:10px"><b style="flex:1">${flag()} ${esc(p)} commence</b>${btn('Modifier','editfirst').replace('<button','<button style="background:#fff;color:#1c1b1a;border:0"')}</div>`;
+  return `<div class="s" style="margin-top:0">${st.rounds.length?'Qui commence cette manche ?':'Qui commence la partie ?'}</div><div class="r">${st.pl.map((q,i)=>btn(esc(q),'first|'+i,q==p)).join('')}</div>${p?`<div class="r" style="margin-bottom:12px"><b>${flag()} ${esc(p)} commence</b></div>`:''}`;
 }
 function skullBoard(st){
   const f=st.f,n=st.rounds.length+1;
@@ -190,10 +191,12 @@ function board(g){
     }else{
       if(g=='autre')h+=`<div class="r one">${btn('Plus haut gagne','low|0',!st.low)}${btn('Plus bas gagne','low|1',st.low)}</div>`;
       if(g=='skyjo')h+=`<div class="s" style="margin-top:0">Qui a terminé la manche ?</div><div class="r">${st.pl.map((p,i)=>btn(esc(p),'fin|'+i,f.fin==p)).join('')}</div>`;
+      if(g=='rois')h+=starterBlock(st);
+      const tag=p=>nm(p)+(g=='rois'&&starter(st)==p?'<span role="img" aria-label="Commence la manche">▶</span>':'');
       h+=`<div class="s">Touchez le nombre pour ouvrir le clavier.</div>`;
       st.pl.forEach((p,i)=>{
-        if(f.done&&f.done.includes(p))h+=`<div class="pl"><div class="r">${nm(p)}</div><button type="button" class="zero" data-a="zero|${i}" aria-pressed="true">✓ Validé : 0 point (toucher pour modifier)</button></div>`;
-        else h+=stepper(st,'p:'+p,nm(p),1,esc(p),btn(g=='rois'?'A terminé = 0':'0','zero|'+i,undefined,'Valider 0 point pour '+esc(p)));
+        if(f.done&&f.done.includes(p))h+=`<div class="pl"><div class="r">${tag(p)}</div><button type="button" class="zero" data-a="zero|${i}" aria-pressed="true">✓ Validé : 0 point (toucher pour modifier)</button></div>`;
+        else h+=stepper(st,'p:'+p,tag(p),1,esc(p),btn(g=='rois'?'A terminé = 0':'0','zero|'+i,undefined,'Valider 0 point pour '+esc(p)));
       });
     }
     h+=`</div><button type="button" class="main" data-a="ok">✓ Valider la manche</button>`;
