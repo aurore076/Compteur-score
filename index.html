@@ -73,16 +73,27 @@ function skullPoints(st,p){
   if(bid!=won)return bid==0?-10*n:-10*Math.abs(bid-won);
   return (bid==0?10*n:20*bid)+BONUS.reduce((a,[k,,pt])=>a+pt*(f[k+':'+p]||0),0);
 }
+const starter=st=>st.first===undefined?null:st.pl[(st.first+st.rounds.length)%st.pl.length];
+function orderBlock(st){
+  if(st.rounds.length)return'';
+  if(!editOrder)return `<div class="card"><div class="s" style="margin-top:0">Ordre autour de la table</div><div class="r">${st.pl.map(esc).join(' → ')}</div>${btn('⇅ Changer l’ordre','order')}</div>`;
+  return `<div class="card"><div class="s" style="margin-top:0">Ordre autour de la table (sens du jeu)</div>${st.pl.map((p,i)=>`<div class="r one"><b>${i+1}</b><span class="n">${av(p)}${esc(p)}</span>${btn('↑',`move|${i}|-1`,undefined,'Monter '+esc(p)).replace('<button','<button style="flex:none"')}${btn('↓',`move|${i}|1`,undefined,'Descendre '+esc(p)).replace('<button','<button style="flex:none"')}</div>`).join('')}<div class="r">${btn('✓ Terminé','order')}</div></div>`;
+}
+function starterBlock(st){
+  const p=starter(st);
+  if(p&&st.rounds.length&&!st.editFirst)return `<div style="background:${col(p)[0]};color:${col(p)[1]};border-radius:14px;padding:8px 12px;display:flex;align-items:center;gap:8px;margin-bottom:10px"><b style="flex:1">🏴‍☠️ ${esc(p)} commence</b>${btn('Modifier','editfirst')}</div>`;
+  return `<div class="s" style="margin-top:0">${st.rounds.length?'Qui commence cette manche ?':'Qui commence la partie ?'}</div><div class="r">${st.pl.map((q,i)=>btn(esc(q),'first|'+i,q==p)).join('')}</div>${p?`<div class="r" style="margin-bottom:12px"><b>🏴‍☠️ ${esc(p)} commence</b></div>`:''}`;
+}
 function skullBoard(st){
   const f=st.f,n=st.rounds.length+1;
-  let h=`<div class="r one" style="margin-top:0">${btn('Calcul automatique','man|0',!st.man)}${btn('Points à la main','man|1',st.man)}</div>`;
+  let h=starterBlock(st)+`<div class="r one" style="margin-top:0">${btn('Calcul automatique','man|0',!st.man)}${btn('Points à la main','man|1',st.man)}</div>`;
   if(st.man)return h+st.pl.map(p=>stepper(st,'m:'+p,nm(p),10,esc(p))).join('');
   const sum=st.pl.reduce((a,p)=>a+(f['won:'+p]||0),0);
   h+=`<div class="s">${n} carte${n>1?'s':''} par joueur · plis attribués : ${sum}/${n}</div>`;
   st.pl.forEach((p,i)=>{
     const open=(f.open||[]).includes(p),exact=(f['bid:'+p]||0)==(f['won:'+p]||0),v=skullPoints(st,p);
     const count=BONUS.reduce((a,[k])=>a+(f[k+':'+p]||0),0);
-    h+=`<div class="pl"><div class="r">${nm(p)}<b>${v>0?'+':''}${v} pts</b></div>`+stepper(st,'bid:'+p,'<span class="n">Annonce</span>',1,'annonce de '+esc(p))+stepper(st,'won:'+p,'<span class="n">Plis faits</span>',1,'plis de '+esc(p));
+    h+=`<div class="pl"><div class="r">${nm(p)}${starter(st)==p?'<span role="img" aria-label="Commence la manche">🏴‍☠️</span>':''}<b>${v>0?'+':''}${v} pts</b></div>`+stepper(st,'bid:'+p,'<span class="n">Annonce</span>',1,'annonce de '+esc(p))+stepper(st,'won:'+p,'<span class="n">Plis faits</span>',1,'plis de '+esc(p));
     h+=`<div class="r">${btn((open?'▾':'▸')+' Bonus'+(count?' ('+count+')':''),'open|'+i,open)}${exact?'':'<span class="s" style="margin:0">Comptés si l’annonce est réussie</span>'}</div>`;
     if(open)h+=BONUS.map(([k,l,pt,max])=>`<div class="r one"><span style="flex:1;font-size:14px">${l} (+${pt})</span>${btn('−',`bonus|${i}|${k}|-1`,undefined,'Retirer : '+l).replace('<button','<button style="flex:none"')}<b style="width:20px;text-align:center">${f[k+':'+p]||0}</b>${btn('+',`bonus|${i}|${k}|1`,undefined,'Ajouter : '+l).replace('<button','<button style="flex:none"')}</div>`).join('');
     h+='</div>';
@@ -92,7 +103,8 @@ function skullBoard(st){
 const SC=[['cartes','♣ Cartes'],['sept','7 · Sept'],['sette','♦ Sept de carreau'],['carreau','♦ Carreau']];
 let D={P:[...BASE],on:[...BASE],S:{},game:null};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.P&&s.S)D=s}catch(e){}
-let pad=null,hist=null,confirmNew=false,message='',timer;
+const TABLE=['David','Adrien','Aurore','Lucie'];
+let editOrder=false,pad=null,hist=null,confirmNew=false,message='',timer;
 const app=document.getElementById('app');
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -101,7 +113,9 @@ const av=p=>`<span class="av" aria-hidden="true" style="background:${col(p)[0]};
 const nm=p=>`<button type="button" class="n who" data-a="hist|${esc(p)}" aria-label="Voir les scores de ${esc(p)}">${av(p)}<u>${esc(p)}</u></button>`;
 const btn=(t,a,p,l)=>`<button type="button" data-a="${a}"${p===undefined?'':` aria-pressed="${!!p}"`}${l?` aria-label="${l}"`:''}>${t}</button>`;
 const who=()=>D.P.filter(p=>D.on.includes(p));
-const newGame=()=>{const w=who();return{pl:w,rounds:[],f:{},team:Object.fromEntries(w.map((p,i)=>[p,i<2?'A':i<4?'B':'-']))}};
+const seats=()=>D.order||TABLE;
+const bySeat=w=>{const o=seats(),r=p=>o.includes(p)?o.indexOf(p):999;return[...w].sort((a,b)=>r(a)-r(b))};
+const newGame=()=>{const w=who();return{pl:bySeat(w),rounds:[],f:{},team:Object.fromEntries(w.map((p,i)=>[p,i<2?'A':i<4?'B':'-']))}};
 const totals=st=>{const t=Object.create(null);st.rounds.forEach(r=>Object.keys(r).forEach(k=>t[k]=(t[k]||0)+r[k]));return t};
 const lowWins=(g,st)=>g=='rois'||g=='skyjo'||g=='barbu'||(g=='autre'&&!!st.low);
 const contract=st=>st.f.ct||Object.keys(CT)[Math.min(st.rounds.length,5)];
@@ -156,7 +170,7 @@ function board(g){
   <div class="scores" style="--cols:${g=='scopa'?2:Math.min(keys.length,keys.length==4?4:3)}">${ranked.map(k=>`<button type="button" class="sc" data-a="hist|${esc(k)}" aria-expanded="${hist==k}" style="${style(k)}"><span>${played?(n=>n==1?'👑 1er':n+'e')(ranked.findIndex(q=>(t[q]||0)==(t[k]||0))+1):'–'}</span><span>${label(k)}</span><b>${t[k]||0}</b></button>`).join('')}</div>${history(st,hist,keys,label)}</div>`;
   if(over)h+=`<div class="win">🏆 Victoire : ${keys.filter(k=>(t[k]||0)==best).map(label).join(' et ')}</div>`;
   else{
-    h+='<div class="card">';
+    h+=orderBlock(st)+'<div class="card">';
     if(g=='scopa'){
       h+=`<div class="s" style="margin-top:0">Équipes (toucher pour changer)</div><div class="r">${st.pl.map((p,i)=>btn(esc(p)+' · '+st.team[p],'team|'+i)).join('')}</div>`;
       SC.forEach(([k,l])=>h+=`<div class="s">${l}</div><div class="r one">${[['A','Équipe A'],['=','Égalité'],['B','Équipe B']].map(([v,x])=>btn(x,`set|${k}|${v}`,f[k]==v)).join('')}</div>`);
@@ -229,7 +243,7 @@ function validate(g){
       if(r[f.fin]>0&&st.pl.some(p=>p!=f.fin&&r[p]<=r[f.fin]))r[f.fin]*=2;
     }
   }
-  st.rounds.push({...r});st.f={};
+  st.rounds.push({...r});st.f={};st.editFirst=false;
   window.scrollTo(0,0);
   return'Manche enregistrée.';
 }
@@ -278,6 +292,19 @@ app.addEventListener('click',e=>{
   if(a=='set')st.f[x]=y;
   if(a=='open'){const p=st.pl[x],o=st.f.open||[];st.f.open=o.includes(p)?o.filter(q=>q!=p):[...o,p]}
   if(a=='bonus'){const[,i,k,d]=b.dataset.a.split('|'),key=k+':'+st.pl[i],max=BONUS.find(q=>q[0]==k)[3];st.f[key]=Math.min(max,Math.max(0,(st.f[key]||0)+Number(d)))}
+  if(a=='first'){st.first=(Number(x)-st.rounds.length%st.pl.length+st.pl.length)%st.pl.length;st.editFirst=false}
+  if(a=='editfirst')st.editFirst=true;
+  if(a=='order')editOrder=!editOrder;
+  if(a=='move'){
+    const[,i,d]=b.dataset.a.split('|'),j=+i+ +d;
+    if(j>=0&&j<st.pl.length){
+      const first=st.first===undefined?null:st.pl[st.first];
+      [st.pl[+i],st.pl[j]]=[st.pl[j],st.pl[+i]];
+      if(first!==null)st.first=st.pl.indexOf(first);
+      D.order=[...st.pl,...seats().filter(q=>!st.pl.includes(q))];
+    }
+  }
+  if(a=='home'||a=='go'||a=='new')editOrder=false;
   if(a=='man')st.man=x=='1';
   if(a=='low')st.low=x=='1';
   if(a=='fin'){const p=st.pl[x];st.f.fin=st.f.fin==p?null:p}
