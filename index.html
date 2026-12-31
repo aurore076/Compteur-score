@@ -69,9 +69,9 @@ const BC={plis:['Plis',5,13],coeurs:['♥ Cœurs',10,13],dames:['♛ Dames',20,4
 const CT={plis:'1 · Plis',coeurs:'2 · Cœurs',dames:'3 · Dames',roi:'4 · Barbu',dernier:'5 · Dernier',tutti:'6 · Tutti frutti'};
 const BONUS=[['c14','14 jaune, vert, violet',10,3],['n14','14 noir',20,1],['mer','Sirène prise par un pirate',20,2],['pir','Pirate pris par le Skull King',30,6],['sk','Skull King pris par une sirène',40,1],['but','Butin (alliance réussie)',20,2]];
 function skullPoints(st,p){
-  const f=st.f,n=st.rounds.length+1,bid=f['bid:'+p]||0,won=f['won:'+p]||0;
-  if(bid!=won)return bid==0?-10*n:-10*Math.abs(bid-won);
-  return (bid==0?10*n:20*bid)+BONUS.reduce((a,[k,,pt])=>a+pt*(f[k+':'+p]||0),0);
+  const f=st.f,n=st.rounds.length+1,bid=f['bid:'+p]||0,won=f['won:'+p]||0,wager=f['ras:'+p]||0;
+  if(bid!=won)return (bid==0?-10*n:-10*Math.abs(bid-won))-wager;
+  return wager+(bid==0?10*n:20*bid)+BONUS.reduce((a,[k,,pt])=>a+pt*(f[k+':'+p]||0),0);
 }
 const starter=st=>st.first===undefined?null:st.pl[(st.first+st.rounds.length)%st.pl.length];
 function orderBlock(st){
@@ -93,12 +93,14 @@ function skullBoard(st){
   h+=`<div class="s">${n} carte${n>1?'s':''} par joueur · plis attribués : ${sum}/${n}</div>`;
   st.pl.forEach((p,i)=>{
     const open=(f.open||[]).includes(p),exact=(f['bid:'+p]||0)==(f['won:'+p]||0),v=skullPoints(st,p);
-    const count=BONUS.reduce((a,[k])=>a+(f[k+':'+p]||0),0);
+    const wager=f['ras:'+p]||0,count=BONUS.reduce((a,[k])=>a+(f[k+':'+p]||0),0)+(wager?1:0);
     h+=`<div class="pl"><div class="r">${nm(p)}${starter(st)==p?'<span role="img" aria-label="Commence la manche">🏴‍☠️</span>':''}<b>${v>0?'+':''}${v} pts</b></div>`+stepper(st,'bid:'+p,'<span class="n">Annonce</span>',1,'annonce de '+esc(p))+stepper(st,'won:'+p,'<span class="n">Plis faits</span>',1,'plis de '+esc(p));
     h+=`<div class="r">${btn((open?'▾':'▸')+' Bonus'+(count?' ('+count+')':''),'open|'+i,open)}${exact?'':'<span class="s" style="margin:0">Comptés si l’annonce est réussie</span>'}</div>`;
     if(open)h+=BONUS.map(([k,l,pt,max])=>`<div class="r one"><span style="flex:1;font-size:14px">${l} (+${pt})</span>${btn('−',`bonus|${i}|${k}|-1`,undefined,'Retirer : '+l).replace('<button','<button style="flex:none"')}<b style="width:20px;text-align:center">${f[k+':'+p]||0}</b>${btn('+',`bonus|${i}|${k}|1`,undefined,'Ajouter : '+l).replace('<button','<button style="flex:none"')}</div>`).join('');
+    if(open)h+=`<div class="s">Pari de Rascal le flambeur (gagné si l’annonce est réussie, perdu sinon)</div><div class="r one">${[0,10,20].map(v=>btn(v?v+' pts':'Aucun',`ras|${i}|${v}`,wager==v)).join('')}</div>`;
     h+='</div>';
   });
+  h+='<div class="s">Kraken et baleine blanche : aucun point. Si un pli est détruit, ne l’attribuez à personne. Harry le géant : corrigez simplement l’annonce.</div>';
   return h;
 }
 const SC=[['cartes','♣ Cartes'],['sept','7 · Sept'],['sette','♦ Sept de carreau'],['carreau','♦ Carreau']];
@@ -308,6 +310,7 @@ app.addEventListener('click',e=>{
     }
   }
   if(a=='home'||a=='go'||a=='new')editOrder=false;
+  if(a=='ras'){const p=st.pl[x];st.pl.forEach(q=>st.f['ras:'+q]=0);st.f['ras:'+p]=Number(y)}
   if(a=='man')st.man=x=='1';
   if(a=='low')st.low=x=='1';
   if(a=='fin'){const p=st.pl[x];st.f.fin=st.f.fin==p?null:p}

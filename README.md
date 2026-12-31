@@ -1,6 +1,6 @@
 # Marque-points
 
-Compteur de scores pour jeux de cartes : Cinq rois, Scopa, Skyjo, Barbu et compteur libre.
+Compteur de scores pour jeux de cartes : Cinq rois, Scopa, Skyjo, Barbu, Skull King et compteur libre.
 
 ## Mettre en ligne avec GitHub Pages
 
@@ -24,6 +24,7 @@ Ouvrir l'adresse, puis « Ajouter à l'écran d'accueil » depuis le menu du nav
 - **Scopa** : cartes, sept, sept de carreau, carreau (1 point chacun) et scopas, victoire à 21.
 - **Skyjo** : score doublé si le joueur qui termine n'a pas strictement le plus petit (score positif).
 - **Barbu** : pli 5, cœur 10, dame 20, barbu 50, dernier pli 100, puis tutti frutti. Le plus petit total gagne.
+- **Skull King** : 10 manches. Annonce réussie : 20 par pli ; ratée : -10 par pli d’écart. Annonce de 0 : plus ou moins 10 × la manche. Bonus seulement si l’annonce est réussie. Le plus grand total gagne. Extensions : butin, pari de Rascal (10 ou 20, gagné ou perdu selon l’annonce) ; Kraken et baleine blanche ne donnent aucun point.
 
 ## Modifier
 
